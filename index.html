@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>康乐行 · 管理后台</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --primary:#1E3A5F;--primary-light:#E8EDF2;--primary-dark:#0F2744;
+  --secondary:#3B82F6;--secondary-light:#DBEAFE;
+  --danger:#EF4444;--danger-light:#FEE2E2;
+  --warning:#F59E0B;--warning-light:#FEF3C7;
+  --success:#10B981;--success-light:#D1FAE5;
+  --gray-50:#F9FAFB;--gray-100:#F3F4F6;--gray-200:#E5E7EB;
+  --gray-300:#D1D5DB;--gray-400:#9CA3AF;--gray-500:#6B7280;
+  --gray-600:#4B5563;--gray-700:#374151;--gray-800:#1F2937;
+}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:#F0F4F8;min-height:100vh;color:var(--gray-700)}
+.loading{position:fixed;top:0;left:0;right:0;bottom:0;background:#F0F4F8;display:flex;align-items:center;justify-content:center;z-index:9999;flex-direction:column;gap:16px}
+.loading.hide{display:none}
+.spinner{width:40px;height:40px;border:3px solid var(--gray-200);border-top-color:var(--primary);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Header */
+.top-bar{background:linear-gradient(135deg,var(--primary),var(--primary-dark));padding:14px 24px;display:flex;align-items:center;gap:16px;position:sticky;top:0;z-index:100;box-shadow:0 2px 12px rgba(0,0,0,.15)}
+.top-bar .logo{color:#fff;font-size:18px;font-weight:700;letter-spacing:1px}
+.top-bar .logo span{opacity:.5;font-size:12px;font-weight:400;margin-left:6px}
+.top-bar .spacer{flex:1}
+.top-bar .user-info{color:rgba(255,255,255,.8);font-size:13px}
+
+/* Tab nav */
+.tab-nav{background:#fff;padding:8px 24px;display:flex;gap:6px;border-bottom:1px solid var(--gray-200);overflow-x:auto}
+.tab-btn{padding:10px 20px;border:none;background:transparent;color:var(--gray-500);border-radius:8px;cursor:pointer;font-size:14px;font-weight:500;white-space:nowrap;transition:all .2s;display:flex;align-items:center;gap:6px}
+.tab-btn:hover{background:var(--gray-100);color:var(--gray-700)}
+.tab-btn.active{background:var(--primary);color:#fff}
+.tab-btn .badge{background:var(--danger);color:#fff;font-size:11px;padding:1px 7px;border-radius:10px;min-width:18px;text-align:center}
+.tab-btn.active .badge{background:rgba(255,255,255,.3)}
+
+/* Main */
+.main{max-width:1400px;margin:0 auto;padding:20px 24px}
+.page{display:none;animation:fadeUp .3s ease}
+.page.active{display:block}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+/* Cards */
+.card{background:#fff;border-radius:14px;box-shadow:0 2px 12px rgba(0,0,0,.06);margin-bottom:20px;overflow:hidden}
+.card-head{padding:18px 22px;border-bottom:1px solid var(--gray-100);display:flex;align-items:center;gap:10px}
+.card-head h3{font-size:16px;color:var(--gray-800);flex:1}
+.card-body{padding:20px 22px}
+
+/* Stat row */
+.stat-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin-bottom:20px}
+.stat-box{background:#fff;border-radius:12px;padding:18px;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.stat-box .label{font-size:12px;color:var(--gray-500);margin-bottom:6px}
+.stat-box .num{font-size:28px;font-weight:700;color:var(--gray-800)}
+.stat-box .num.blue{color:var(--secondary)}
+.stat-box .num.orange{color:var(--warning)}
+.stat-box .num.red{color:var(--danger)}
+.stat-box .num.green{color:var(--success)}
+
+/* Table */
+.data-table{width:100%;border-collapse:collapse}
+.data-table th{text-align:left;padding:10px 14px;font-size:12px;color:var(--gray-500);font-weight:600;border-bottom:1px solid var(--gray-200);background:var(--gray-50)}
+.data-table td{padding:12px 14px;font-size:13px;border-bottom:1px solid var(--gray-100);vertical-align:middle}
+.data-table tr:hover td{background:var(--gray-50)}
+.data-table .name-cell{color:var(--primary);cursor:pointer;font-weight:500}
+.data-table .name-cell:hover{text-decoration:underline}
+
+/* Tags */
+.tag{display:inline-block;padding:3px 10px;border-radius:10px;font-size:11px;font-weight:500}
+.tag-green{background:var(--success-light);color:#065F46}
+.tag-yellow{background:var(--warning-light);color:#92400E}
+.tag-red{background:var(--danger-light);color:#991B1B}
+.tag-blue{background:var(--secondary-light);color:#1E40AF}
+.tag-gray{background:var(--gray-100);color:var(--gray-600)}
+
+/* Buttons */
+.btn{padding:8px 18px;border:none;border-radius:8px;cursor:pointer;font-size:13px;font-weight:500;transition:all .15s;display:inline-flex;align-items:center;gap:6px}
+.btn-primary{background:var(--primary);color:#fff}
+.btn-primary:hover{background:var(--primary-dark)}
+.btn-secondary{background:var(--gray-100);color:var(--gray-700)}
+.btn-secondary:hover{background:var(--gray-200)}
+.btn-danger{background:var(--danger);color:#fff}
+.btn-danger:hover{opacity:.9}
+.btn-success{background:var(--success);color:#fff}
+.btn-success:hover{opacity:.9}
+.btn-sm{padding:5px 12px;font-size:12px}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+
+/* Modal */
+.modal-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.45);z-index:1000;display:flex;align-items:center;justify-content:center;animation:fadeIn .2s}
+.modal-overlay.hide{display:none}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.modal{background:#fff;border-radius:16px;width:90%;max-width:640px;max-height:85vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.2)}
+.modal-head{padding:20px 24px;border-bottom:1px solid var(--gray-200);display:flex;align-items:center}
+.modal-head h3{flex:1;font-size:17px;color:var(--gray-800)}
+.modal-close{width:32px;height:32px;border:none;background:var(--gray-100);border-radius:8px;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;color:var(--gray-500)}
+.modal-body{padding:24px}
+.modal-foot{padding:16px 24px;border-top:1px solid var(--gray-200);display:flex;justify-content:flex-end;gap:10px}
+
+/* Form */
+.form-group{margin-bottom:16px}
+.form-group label{display:block;font-size:13px;color:var(--gray-600);margin-bottom:5px;font-weight:500}
+.form-group input,.form-group select,.form-group textarea{width:100%;padding:9px 12px;border:1px solid var(--gray-300);border-radius:8px;font-size:14px;font-family:inherit;outline:none;transition:border .2s}
+.form-group input:focus,.form-group select:focus,.form-group textarea:focus{border-color:var(--secondary)}
+.form-group textarea{min-height:80px;resize:vertical}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
+/* Patient detail panel */
+.patient-detail{display:none}
+.patient-detail.active{display:block}
+.detail-header{display:flex;align-items:center;gap:16px;margin-bottom:20px}
+.detail-header .avatar{width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,var(--secondary),var(--primary));display:flex;align-items:center;justify-content:center;color:#fff;font-size:24px;font-weight:600}
+.detail-header .info h2{font-size:20px;color:var(--gray-800)}
+.detail-header .info p{font-size:13px;color:var(--gray-500);margin-top:2px}
+.detail-tabs{display:flex;gap:4px;margin-bottom:16px;border-bottom:2px solid var(--gray-200);padding-bottom:0}
+.detail-tab{padding:8px 16px;border:none;background:none;color:var(--gray-500);cursor:pointer;font-size:13px;font-weight:500;border-bottom:2px solid transparent;margin-bottom:-2px;transition:all .2s}
+.detail-tab.active{color:var(--primary);border-bottom-color:var(--primary)}
+.detail-panel{display:none}
+.detail-panel.active{display:block}
+
+/* Alert card */
+.alert-card{border-left:4px solid;padding:14px 18px;border-radius:0 10px 10px 0;margin-bottom:12px;background:#fff}
+.alert-card.level-high{border-color:var(--danger);background:var(--danger-light)}
+.alert-card.level-mid{border-color:var(--warning);background:var(--warning-light)}
+.alert-card.level-low{border-color:var(--secondary);background:var(--secondary-light)}
+.alert-card .top{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.alert-card .patient-name{font-weight:600;color:var(--gray-800);cursor:pointer}
+.alert-card .time{font-size:11px;color:var(--gray-500)}
+.alert-card .desc{font-size:13px;color:var(--gray-700)}
+.alert-card .actions{margin-top:10px;display:flex;gap:8px}
+
+/* Empty state */
+.empty{text-align:center;padding:40px 20px;color:var(--gray-400)}
+.empty .icon{font-size:40px;margin-bottom:10px}
+.empty p{font-size:14px}
+
+/* Plan review */
+.plan-card{background:#fff;border-radius:12px;padding:20px;margin-bottom:14px;border:1px solid var(--gray-200)}
+.plan-card .plan-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.plan-card .plan-type{font-weight:600;color:var(--primary)}
+.plan-card .plan-status{margin-left:auto}
+.plan-card .plan-content{font-size:13px;color:var(--gray-700);line-height:1.7;white-space:pre-wrap;background:var(--gray-50);padding:14px;border-radius:8px;margin-bottom:12px}
+.plan-card .review-row{display:flex;gap:16px;font-size:13px;color:var(--gray-600)}
+.plan-card .review-actions{margin-top:14px;display:flex;gap:8px}
+
+/* Toast */
+.toast{position:fixed;top:20px;right:20px;padding:12px 20px;border-radius:10px;color:#fff;font-size:13px;z-index:9999;animation:slideIn .3s ease;box-shadow:0 4px 16px rgba(0,0,0,.15)}
+.toast.success{background:var(--success)}
+.toast.error{background:var(--danger)}
+.toast.info{background:var(--secondary)}
+@keyframes slideIn{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}
+
+/* Back btn */
+.back-btn{display:inline-flex;align-items:center;gap:4px;color:var(--gray-500);cursor:pointer;font-size:13px;margin-bottom:12px;padding:4px 0}
+.back-btn:hover{color:var(--primary)}
+
+/* Responsive */
+@media(max-width:768px){
+  .stat-row{grid-template-columns:1fr 1fr}
+  .form-row{grid-template-columns:1fr}
+  .main{padding:12px}
+  .card-body{padding:14px}
+}
+</style>
+</head>
+<body>
+
+<div class="loading" id="appLoading">
+  <div class="spinner"></div>
+  <p style="color:var(--gray-500);font-size:13px">加载管理后台...</p>
+</div>
+
+<div class="top-bar">
+  <div class="logo">康乐行 <span>LifeCare Admin</span></div>
+  <select id="roleSelect" onchange="switchRole(this.value)" style="background:rgba(255,255,255,.2);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:6px;padding:4px 10px;font-size:13px;cursor:pointer">
+    <option value="nutritionist" style="color:#333">👩‍🔬 营养师</option>
+    <option value="doctor" style="color:#333">🧑‍⚕️ 医生</option>
+    <option value="admin" style="color:#333">⚙️ 管理员</option>
+  </select>
+  <div class="spacer"></div>
+  <div class="user-info" id="userInfo">管理员</div>
+</div>
+
+<div class="tab-nav" id="tabNav">
+  <button class="tab-btn active" onclick="switchTab('dashboard')">📊 概览</button>
+  <button class="tab-btn" onclick="switchTab('patients')">👥 患者</button>
+  <button class="tab-btn" onclick="switchTab('plans')">📋 方案审核 <span class="badge" id="planBadge" style="display:none">0</span></button>
+  <button class="tab-btn" onclick="switchTab('alerts')">🚨 预警 <span class="badge" id="alertBadge" style="display:none">0</span></button>
+  <button class="tab-btn" onclick="switchTab('tracking')">📝 打卡记录</button>
+</div>
+
+<div class="main">
+  <!-- 概览 -->
+  <div class="page active" id="page-dashboard">
+    <div class="stat-row" id="dashStats"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+      <div class="card">
+        <div class="card-head"><h3>🚨 待处理预警</h3></div>
+        <div class="card-body" id="dashAlerts"><div class="empty"><p>加载中...</p></div></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>📋 待审核方案</h3></div>
+        <div class="card-body" id="dashPlans"><div class="empty"><p>加载中...</p></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 患者 -->
+  <div class="page" id="page-patients">
+    <div class="card">
+      <div class="card-head">
+        <h3>患者列表</h3>
+        <button class="btn btn-primary btn-sm" onclick="openAddPatient()">+ 新增患者</button>
+      </div>
+      <div class="card-body" style="padding:0">
+        <table class="data-table">
+          <thead><tr><th>姓名</th><th>性别</th><th>年龄</th><th>诊断</th><th>风险</th><th>方案状态</th><th>建档时间</th><th>操作</th></tr></thead>
+          <tbody id="patientTable"><tr><td colspan="8" class="empty">加载中...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 患者详情 -->
+  <div class="patient-detail" id="patientDetail">
+    <div class="back-btn" onclick="closeDetail()">← 返回患者列表</div>
+    <div class="detail-header" id="detailHeader"></div>
+    <div class="detail-tabs">
+      <button class="detail-tab active" onclick="switchDetailTab('info')">基本信息</button>
+      <button class="detail-tab" onclick="switchDetailTab('track')">打卡记录</button>
+      <button class="detail-tab" onclick="switchDetailTab('plans')">营养方案</button>
+      <button class="detail-tab" onclick="switchDetailTab('memory')">AI对话</button>
+    </div>
+    <div id="detailContent"></div>
+  </div>
+
+  <!-- 方案审核 -->
+  <div class="page" id="page-plans">
+    <div class="card">
+      <div class="card-head"><h3>方案审核列表</h3></div>
+      <div class="card-body" id="planList"><div class="empty"><p>加载中...</p></div></div>
+    </div>
+  </div>
+
+  <!-- 预警 -->
+  <div class="page" id="page-alerts">
+    <div class="card">
+      <div class="card-head"><h3>异常预警</h3></div>
+      <div class="card-body" id="alertList"><div class="empty"><p>加载中...</p></div></div>
+    </div>
+  </div>
+
+  <!-- 打卡记录 -->
+  <div class="page" id="page-tracking">
+    <div class="card">
+      <div class="card-head"><h3>打卡记录</h3></div>
+      <div class="card-body" style="padding:0">
+        <table class="data-table">
+          <thead><tr><th>患者</th><th>日期</th><th>体重</th><th>饮食评分</th><th>饮水(ml)</th><th>运动(分)</th><th>情绪</th><th>预警</th></tr></thead>
+          <tbody id="trackTable"><tr><td colspan="8" class="empty">加载中...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay hide" id="modalOverlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal" id="modalBox">
+    <div class="modal-head"><h3 id="modalTitle">标题</h3><button class="modal-close" onclick="closeModal()">✕</button></div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-foot" id="modalFoot"></div>
+  </div>
+</div>
+
+<script>
+
+// ====== Supabase连接 ======
+const SUPABASE_URL = 'https://tnvzhjujqjkrybunlrpa.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRudnpoanVqcWprcnlidW5scnBhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk5MzczMTEsImV4cCI6MjA5NTUxMzMxMX0.7mSpeIjC96OQsrI0GNTFXTxuhSmvYxNPFw3CHL8mbYc';
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let allPatients = [];
+let currentPatient = null;
+let currentRole = 'nutritionist';
+
+// ====== 角色切换 ======
+function switchRole(role) {
+  currentRole = role;
+  localStorage.setItem('klx_role', role);
+  renderTabsByRole();
+  refreshAll();
+  toast(`已切换到${role==='doctor'?'医生':role==='admin'?'管理员':'营养师'}视角`, 'success');
+}
+
+function renderTabsByRole() {
+  const nav = document.getElementById('tabNav');
+  if (currentRole === 'doctor') {
+    nav.innerHTML = `
+      <button class="tab-btn active" onclick="switchTab('dashboard')">📊 概览</button>
+      <button class="tab-btn" onclick="switchTab('patients')">👥 高风险患者</button>
+      <button class="tab-btn" onclick="switchTab('plans')">📋 待终审方案 <span class="badge" id="planBadge" style="display:none">0</span></button>
+      <button class="tab-btn" onclick="switchTab('alerts')">🚨 医疗预警 <span class="badge" id="alertBadge" style="display:none">0</span></button>
+    `;
+  } else if (currentRole === 'admin') {
+    nav.innerHTML = `
+      <button class="tab-btn active" onclick="switchTab('dashboard')">📊 概览</button>
+      <button class="tab-btn" onclick="switchTab('patients')">👥 患者</button>
+      <button class="tab-btn" onclick="switchTab('plans')">📋 方案审核</button>
+      <button class="tab-btn" onclick="switchTab('alerts')">🚨 预警</button>
+      <button class="tab-btn" onclick="switchTab('tracking')">📝 打卡记录</button>
+    `;
+  } else {
+    nav.innerHTML = `
+      <button class="tab-btn active" onclick="switchTab('dashboard')">📊 概览</button>
+      <button class="tab-btn" onclick="switchTab('patients')">👥 患者</button>
+      <button class="tab-btn" onclick="switchTab('plans')">📋 方案审核 <span class="badge" id="planBadge" style="display:none">0</span></button>
+      <button class="tab-btn" onclick="switchTab('alerts')">🚨 预警 <span class="badge" id="alertBadge" style="display:none">0</span></button>
+      <button class="tab-btn" onclick="switchTab('tracking')">📝 打卡记录</button>
+    `;
+  }
+}
+
+// ====== 初始化 ======
+async function init() {
+  const savedRole = localStorage.getItem('klx_role');
+  if (savedRole) {
+    currentRole = savedRole;
+    document.getElementById('roleSelect').value = savedRole;
+  }
+  renderTabsByRole();
+  await loadPatients();
+  refreshAll();
+  document.getElementById('appLoading').classList.add('hide');
+}
+
+async function loadPatients() {
+  const { data, error } = await db.from('user_profiles').select('*').order('created_at', { ascending: false });
+  if (error) { toast('加载患者失败: ' + error.message, 'error'); return; }
+  allPatients = data || [];
+}
+
+function refreshAll() {
+  renderDashboard();
+  renderPatientTable();
+  renderPlanList();
+  renderAlertList();
+  renderTrackingTable();
+  updateBadges();
+}
+
+// ====== Dashboard ======
+function renderDashboard() {
+  const total = allPatients.length;
+  const highRisk = allPatients.filter(p => p.risk_level === '高风险' || p.risk_level === '预警').length;
+  const activePlans = allPatients.filter(p => p.plan_status === '执行中').length;
+  const noPlan = allPatients.filter(p => p.plan_status === '未制定').length;
+
+  document.getElementById('dashStats').innerHTML = `
+    <div class="stat-box"><div class="label">总患者</div><div class="num blue">${total}</div></div>
+    <div class="stat-box"><div class="label">高风险/预警</div><div class="num red">${highRisk}</div></div>
+    <div class="stat-box"><div class="label">执行中方案</div><div class="num green">${activePlans}</div></div>
+    <div class="stat-box"><div class="label">未制定方案</div><div class="num orange">${noPlan}</div></div>
+  `;
+}
+
+// ====== Patient Table ======
+function riskTag(level) {
+  const m = { '低风险': 'tag-green', '中风险': 'tag-yellow', '高风险': 'tag-red', '预警': 'tag-red' };
+  return `<span class="tag ${m[level]||'tag-gray'}">${level||'未知'}</span>`;
+}
+function planTag(status) {
+  const m = { '未制定': 'tag-gray', '已制定': 'tag-blue', '执行中': 'tag-green', '已完成': 'tag-yellow' };
+  return `<span class="tag ${m[status]||'tag-gray'}">${status||'未知'}</span>`;
+}
+
+function renderPatientTable() {
+  const tbody = document.getElementById('patientTable');
+  let patients = allPatients;
+
+  // 医生视角只显示高风险患者
+  if (currentRole === 'doctor') {
+    patients = allPatients.filter(p => p.risk_level === '高风险' || p.risk_level === '预警');
+  }
+
+  if (!patients.length) { tbody.innerHTML = '<tr><td colspan="8" class="empty">暂无患者</td></tr>'; return; }
+
+  tbody.innerHTML = patients.map(p => `
+    <tr>
+      <td class="name-cell" onclick="openDetail('${p.id}')">${p.name}</td>
+      <td>${p.gender||'-'}</td>
+      <td>${p.age||'-'}</td>
+      <td>${p.diagnosis||'-'} ${p.cancer_stage||''}</td>
+      <td>${riskTag(p.risk_level)}</td>
+      <td>${planTag(p.plan_status)}</td>
+      <td>${formatDate(p.created_at)}</td>
+      <td>
+        <button class="btn btn-secondary btn-sm" onclick="openDetail('${p.id}')">详情</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+// ====== Patient Detail ======
+async function openDetail(id) {
+  currentPatient = allPatients.find(p => p.id === id);
+  if (!currentPatient) return;
+
+  document.getElementById('page-patients').classList.remove('active');
+  document.getElementById('patientDetail').classList.add('active');
+
+  const p = currentPatient;
+  document.getElementById('detailHeader').innerHTML = `
+    <div class="avatar">${p.name[0]}</div>
+    <div class="info">
+      <h2>${p.name} ${riskTag(p.risk_level)}</h2>
+      <p>${p.gender||''} · ${p.age?p.age+'岁':''} · ${p.diagnosis||''} ${p.cancer_stage||''} · ${planTag(p.plan_status)}</p>
+    </div>
+    <button class="btn btn-primary btn-sm" onclick="openEditPatient('${p.id}')">编辑</button>
+  `;
+
+  switchDetailTab('info');
+}
+
+function closeDetail() {
+  document.getElementById('patientDetail').classList.remove('active');
+  document.getElementById('page-patients').classList.add('active');
+  currentPatient = null;
+}
+
+function switchDetailTab(tab) {
+  document.querySelectorAll('.detail-tab').forEach((t,i) => {
+    t.classList.toggle('active', ['info','track','plans','memory'][i] === tab);
+  });
+  const box = document.getElementById('detailContent');
+  if (!currentPatient) return;
+  const p = currentPatient;
+
+  if (tab === 'info') {
+    box.innerHTML = `<div class="card"><div class="card-body">
+      <div class="form-row"><div class="form-group"><label>身高(cm)</label><div>${p.height||'-'}</div></div><div class="form-group"><label>体重(kg)</label><div>${p.weight||'-'}</div></div></div>
+      <div class="form-row"><div class="form-group"><label>过敏史</label><div>${p.allergies||'无'}</div></div><div class="form-group"><label>用药</label><div>${p.medications||'无'}</div></div></div>
+      <div class="form-group"><label>治疗阶段</label><div>${p.treatment_phase||'-'}</div></div>
+      <div class="form-group"><label>企微ID</label><div>${p.wechat_userid||'未绑定'}</div></div>
+    </div></div>`;
+  } else if (tab === 'track') {
+    loadPatientTracking(p.id, box);
+  } else if (tab === 'plans') {
+    loadPatientPlans(p.id, box);
+  } else if (tab === 'memory') {
+    loadPatientMemory(p.id, box);
+  }
+}
+
+async function loadPatientTracking(patientId, box) {
+  const { data } = await db.from('daily_tracking').select('*').eq('patient_id', patientId).order('track_date', { ascending: false }).limit(30);
+  if (!data || !data.length) { box.innerHTML = '<div class="card"><div class="card-body"><div class="empty"><div class="icon">📝</div><p>暂无打卡记录</p></div></div></div>'; return; }
+  box.innerHTML = `<div class="card"><div class="card-body" style="padding:0"><table class="data-table">
+    <thead><tr><th>日期</th><th>体重</th><th>饮食</th><th>饮水</th><th>运动</th><th>情绪</th><th>预警</th></tr></thead>
+    <tbody>${data.map(t => `<tr>
+      <td>${formatDate(t.track_date)}</td><td>${t.weight||'-'}</td><td>${t.diet_score?t.diet_score+'/5':'-'}</td>
+      <td>${t.water_intake||'-'}</td><td>${t.exercise_minutes?t.exercise_minutes+'分':'-'}</td>
+      <td>${t.mood||'-'}</td><td>${riskTag(t.alert_flag)}</td>
+    </tr>`).join('')}</tbody>
+  </table></div></div>`;
+}
+
+async function loadPatientPlans(patientId, box) {
+  const { data } = await db.from('nutrition_plans').select('*').eq('patient_id', patientId).order('created_at', { ascending: false });
+  if (!data || !data.length) { box.innerHTML = '<div class="card"><div class="card-body"><div class="empty"><div class="icon">📋</div><p>暂无方案</p></div></div></div>'; return; }
+  box.innerHTML = data.map(pl => `<div class="plan-card">
+    <div class="plan-head">
+      <span class="plan-type">${pl.plan_type}</span>
+      <span class="tag ${pl.status==='已通过'||pl.status==='执行中'?'tag-green':pl.status==='待审核'?'tag-yellow':'tag-gray'}">${pl.status}</span>
+      <span style="font-size:12px;color:var(--gray-400)">v${pl.version}</span>
+      <span class="plan-status" style="font-size:12px;color:var(--gray-400)">${formatDate(pl.plan_date)}</span>
+    </div>
+    <div class="plan-content">${pl.content||'无内容'}</div>
+    <div class="review-row">
+      <span>营养师: <span class="tag ${pl.nutritionist_review==='已通过'?'tag-green':'tag-yellow'}">${pl.nutritionist_review}</span></span>
+      <span>医生: <span class="tag ${pl.doctor_review==='已通过'?'tag-green':'tag-yellow'}">${pl.doctor_review}</span></span>
+      ${pl.review_comment?'<span>批注: '+pl.review_comment+'</span>':''}
+    </div>
+  </div>`).join('');
+}
+
+async function loadPatientMemory(patientId, box) {
+  const { data } = await db.from('ai_conversation_memory').select('*').eq('patient_id', patientId).order('created_at', { ascending: false }).limit(10);
+  if (!data || !data.length) { box.innerHTML = '<div class="card"><div class="card-body"><div class="empty"><div class="icon">🤖</div><p>暂无AI对话记录</p></div></div></div>'; return; }
+  box.innerHTML = data.map(m => `<div class="card"><div class="card-body">
+    <div style="font-size:12px;color:var(--gray-400);margin-bottom:8px">${formatDate(m.created_at)}</div>
+    <div style="font-size:13px;line-height:1.6">${m.summary||'无摘要'}</div>
+    ${m.key_facts&&m.key_facts.length?'<div style="margin-top:8px">'+m.key_facts.map(f=>'<span class="tag tag-blue" style="margin:2px">'+f+'</span>').join('')+'</div>':''}
+    ${m.alert_triggered?'<div style="margin-top:8px"><span class="tag tag-red">⚠️ 触发预警</span></div>':''}
+  </div></div>`).join('');
+}
+
+// ====== Plan Review ======
+async function renderPlanList() {
+  let query = db.from('nutrition_plans').select('*, user_profiles(name)').order('created_at', { ascending: false });
+
+  // 医生只看待终审（已通过营养师审核，待医生审）
+  if (currentRole === 'doctor') {
+    query = query.eq('nutritionist_review', '已通过').eq('doctor_review', '待审核');
+  }
+  // 营养师看待初审
+  else if (currentRole === 'nutritionist') {
+    query = query.eq('status', '待审核');
+  }
+
+  const { data } = await query;
+  const box = document.getElementById('planList');
+  if (!data || !data.length) { box.innerHTML = '<div class="empty"><div class="icon">📋</div><p>暂无方案</p></div>'; return; }
+
+  box.innerHTML = data.map(pl => {
+    const pName = pl.patient_name || (pl.user_profiles && pl.user_profiles.name) || '未知';
+    const isDoctor = currentRole === 'doctor';
+    const canReview = isDoctor ? pl.doctor_review === '待审核' : pl.status === '待审核';
+
+    return `<div class="plan-card">
+      <div class="plan-head">
+        <strong style="cursor:pointer;color:var(--primary)" onclick="openDetail('${pl.patient_id}')">${pName}</strong>
+        <span class="plan-type">${pl.plan_type}</span>
+        <span class="tag ${pl.status==='已通过'||pl.status==='执行中'?'tag-green':pl.status==='待审核'?'tag-yellow':pl.status==='已拒绝'?'tag-red':'tag-gray'}">${pl.status}</span>
+        <span style="font-size:12px;color:var(--gray-400)">v${pl.version}</span>
+        <span style="margin-left:auto;font-size:12px;color:var(--gray-400)">${formatDate(pl.plan_date)}</span>
+      </div>
+      <div class="plan-content">${pl.content||'无内容'}</div>
+      <div class="review-row">
+        <span>营养师: <span class="tag ${pl.nutritionist_review==='已通过'?'tag-green':'tag-yellow'}">${pl.nutritionist_review}</span></span>
+        <span>医生: <span class="tag ${pl.doctor_review==='已通过'?'tag-green':'tag-yellow'}">${pl.doctor_review}</span></span>
+        ${pl.review_comment?'<span>批注: '+pl.review_comment+'</span>':''}
+      </div>
+      ${canReview?`<div class="review-actions">
+        <button class="btn btn-success btn-sm" onclick="reviewPlan('${pl.id}','pass',${isDoctor})">通过</button>
+        <button class="btn btn-danger btn-sm" onclick="reviewPlan('${pl.id}','reject',${isDoctor})">拒绝</button>
+        <button class="btn btn-secondary btn-sm" onclick="reviewPlan('${pl.id}','comment')">批注</button>
+      </div>`:''}
+    </div>`;
+  }).join('');
+}
+
+async function reviewPlan(planId, action, isDoctor) {
+  if (action === 'pass') {
+    const updateData = isDoctor 
+      ? { doctor_review: '已通过', status: '已通过' }
+      : { nutritionist_review: '已通过', status: '待审核' };
+    const { error } = await db.from('nutrition_plans').update(updateData).eq('id', planId);
+    if (error) { toast('操作失败: '+error.message,'error'); return; }
+    toast(isDoctor?'医生终审通过':'营养师初审通过','success');
+  } else if (action === 'reject') {
+    const comment = prompt('请输入拒绝原因:');
+    if (!comment) return;
+    const updateData = isDoctor
+      ? { doctor_review: '已拒绝', status: '已拒绝', review_comment: comment }
+      : { nutritionist_review: '已拒绝', status: '已拒绝', review_comment: comment };
+    const { error } = await db.from('nutrition_plans').update(updateData).eq('id', planId);
+    if (error) { toast('操作失败: '+error.message,'error'); return; }
+    toast('方案已拒绝','success');
+  } else if (action === 'comment') {
+    const comment = prompt('请输入批注:');
+    if (!comment) return;
+    const { error } = await db.from('nutrition_plans').update({ review_comment: comment }).eq('id', planId);
+    if (error) { toast('操作失败: '+error.message,'error'); return; }
+    toast('批注已保存','success');
+  }
+  await loadPatients();
+  refreshAll();
+}
+
+// ====== Alerts ======
+async function renderAlertList() {
+  let query = db.from('daily_tracking').select('*, user_profiles(name,risk_level)').neq('alert_flag', '正常').order('created_at', { ascending: false }).limit(50);
+
+  // 医生只看高风险预警
+  if (currentRole === 'doctor') {
+    query = query.eq('alert_flag', '预警');
+  }
+
+  const { data } = await query;
+  const box = document.getElementById('alertList');
+  if (!data || !data.length) { box.innerHTML = '<div class="empty"><div class="icon">✅</div><p>暂无预警</p></div>'; return; }
+
+  box.innerHTML = data.map(t => {
+    const pName = t.patient_name || (t.user_profiles && t.user_profiles.name) || '未知';
+    const level = t.alert_flag === '预警' ? 'high' : 'mid';
+    return `<div class="alert-card level-${level}">
+      <div class="top">
+        <span class="patient-name" onclick="openDetail('${t.patient_id}')">${pName}</span>
+        ${riskTag(t.alert_flag)}
+        <span class="time">${formatDate(t.track_date)}</span>
+      </div>
+      <div class="desc">
+        饮食评分:${t.diet_score||'-'} · 情绪:${t.mood||'-'} · ${t.symptom_detail||t.symptoms?.join(', ')||'无症状记录'}
+      </div>
+      <div class="actions">
+        <button class="btn btn-secondary btn-sm" onclick="openDetail('${t.patient_id}')">查看患者</button>
+        <button class="btn btn-primary btn-sm" onclick="markAlertHandled('${t.id}')">标记已处理</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function markAlertHandled(trackId) {
+  const { error } = await db.from('daily_tracking').update({ alert_flag: '正常' }).eq('id', trackId);
+  if (error) { toast('操作失败','error'); return; }
+  toast('已标记处理','success');
+  await loadPatients();
+  refreshAll();
+}
+
+// ====== Tracking Table ======
+async function renderTrackingTable() {
+  const { data } = await db.from('daily_tracking').select('*, user_profiles(name)').order('track_date', { ascending: false }).limit(50);
+  const tbody = document.getElementById('trackTable');
+  if (!data || !data.length) { tbody.innerHTML = '<tr><td colspan="8" class="empty">暂无记录</td></tr>'; return; }
+  tbody.innerHTML = data.map(t => {
+    const pName = t.patient_name || (t.user_profiles && t.user_profiles.name) || '未知';
+    return `<tr>
+      <td class="name-cell" onclick="openDetail('${t.patient_id}')">${pName}</td>
+      <td>${formatDate(t.track_date)}</td><td>${t.weight||'-'}</td><td>${t.diet_score?t.diet_score+'/5':'-'}</td>
+      <td>${t.water_intake||'-'}</td><td>${t.exercise_minutes?t.exercise_minutes+'分':'-'}</td>
+      <td>${t.mood||'-'}</td><td>${riskTag(t.alert_flag)}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ====== Add Patient ======
+function openAddPatient() {
+  openModal('新增患者', `
+    <div class="form-row">
+      <div class="form-group"><label>姓名 *</label><input id="f_name" placeholder="患者姓名"></div>
+      <div class="form-group"><label>性别</label><select id="f_gender"><option value="">请选择</option><option value="男">男</option><option value="女">女</option></select></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>年龄</label><input id="f_age" type="number" placeholder="岁"></div>
+      <div class="form-group"><label>手机</label><input id="f_phone" placeholder="手机号"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>身高(cm)</label><input id="f_height" type="number" step="0.1"></div>
+      <div class="form-group"><label>体重(kg)</label><input id="f_weight" type="number" step="0.1"></div>
+    </div>
+    <div class="form-group"><label>诊断</label><input id="f_diagnosis" placeholder="如: 肺腺癌"></div>
+    <div class="form-row">
+      <div class="form-group"><label>分期</label><input id="f_stage" placeholder="如: IIIB期"></div>
+      <div class="form-group"><label>治疗阶段</label><input id="f_phase" placeholder="如: 术后化疗中"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>过敏史</label><input id="f_allergies" placeholder="无则留空"></div>
+      <div class="form-group"><label>当前用药</label><input id="f_medications" placeholder="无则留空"></div>
+    </div>
+  `, `<button class="btn btn-secondary" onclick="closeModal()">取消</button><button class="btn btn-primary" onclick="savePatient()">保存</button>`);
+}
+
+async function savePatient() {
+  const name = document.getElementById('f_name').value.trim();
+  if (!name) { toast('姓名必填','error'); return; }
+  const row = {
+    name,
+    gender: document.getElementById('f_gender').value || null,
+    age: parseInt(document.getElementById('f_age').value) || null,
+    phone: document.getElementById('f_phone').value || null,
+    height: parseFloat(document.getElementById('f_height').value) || null,
+    weight: parseFloat(document.getElementById('f_weight').value) || null,
+    diagnosis: document.getElementById('f_diagnosis').value || null,
+    cancer_stage: document.getElementById('f_stage').value || null,
+    treatment_phase: document.getElementById('f_phase').value || null,
+    allergies: document.getElementById('f_allergies').value || null,
+    medications: document.getElementById('f_medications').value || null,
+  };
+  const { error } = await db.from('user_profiles').insert(row);
+  if (error) { toast('保存失败: '+error.message,'error'); return; }
+  toast('患者添加成功','success');
+  closeModal();
+  await loadPatients();
+  refreshAll();
+}
+
+// ====== Edit Patient ======
+function openEditPatient(id) {
+  const p = allPatients.find(x => x.id === id);
+  if (!p) return;
+  openModal('编辑患者', `
+    <div class="form-row">
+      <div class="form-group"><label>姓名</label><input id="e_name" value="${p.name||''}"></div>
+      <div class="form-group"><label>性别</label><select id="e_gender"><option value="">请选择</option><option value="男" ${p.gender==='男'?'selected':''}>男</option><option value="女" ${p.gender==='女'?'selected':''}>女</option></select></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>年龄</label><input id="e_age" type="number" value="${p.age||''}"></div>
+      <div class="form-group"><label>手机</label><input id="e_phone" value="${p.phone||''}"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>身高(cm)</label><input id="e_height" type="number" step="0.1" value="${p.height||''}"></div>
+      <div class="form-group"><label>体重(kg)</label><input id="e_weight" type="number" step="0.1" value="${p.weight||''}"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>诊断</label><input id="e_diagnosis" value="${p.diagnosis||''}"></div>
+      <div class="form-group"><label>分期</label><input id="e_stage" value="${p.cancer_stage||''}"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>风险等级</label>
+        <select id="e_risk">
+          <option value="低风险" ${p.risk_level==='低风险'?'selected':''}>低风险</option>
+          <option value="中风险" ${p.risk_level==='中风险'?'selected':''}>中风险</option>
+          <option value="高风险" ${p.risk_level==='高风险'?'selected':''}>高风险</option>
+          <option value="预警" ${p.risk_level==='预警'?'selected':''}>预警</option>
+        </select>
+      </div>
+      <div class="form-group"><label>方案状态</label>
+        <select id="e_plan_status">
+          <option value="未制定" ${p.plan_status==='未制定'?'selected':''}>未制定</option>
+          <option value="已制定" ${p.plan_status==='已制定'?'selected':''}>已制定</option>
+          <option value="执行中" ${p.plan_status==='执行中'?'selected':''}>执行中</option>
+          <option value="已完成" ${p.plan_status==='已完成'?'selected':''}>已完成</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>治疗阶段</label><input id="e_phase" value="${p.treatment_phase||''}"></div>
+      <div class="form-group"><label>企微ID</label><input id="e_wechat" value="${p.wechat_userid||''}"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>过敏史</label><input id="e_allergies" value="${p.allergies||''}"></div>
+      <div class="form-group"><label>当前用药</label><input id="e_medications" value="${p.medications||''}"></div>
+    </div>
+  `, `<button class="btn btn-secondary" onclick="closeModal()">取消</button><button class="btn btn-primary" onclick="updatePatient('${p.id}')">保存</button>`);
+}
+
+async function updatePatient(id) {
+  const row = {
+    name: document.getElementById('e_name').value.trim(),
+    gender: document.getElementById('e_gender').value || null,
+    age: parseInt(document.getElementById('e_age').value) || null,
+    phone: document.getElementById('e_phone').value || null,
+    height: parseFloat(document.getElementById('e_height').value) || null,
+    weight: parseFloat(document.getElementById('e_weight').value) || null,
+    diagnosis: document.getElementById('e_diagnosis').value || null,
+    cancer_stage: document.getElementById('e_stage').value || null,
+    risk_level: document.getElementById('e_risk').value || null,
+    plan_status: document.getElementById('e_plan_status').value || null,
+    treatment_phase: document.getElementById('e_phase').value || null,
+    wechat_userid: document.getElementById('e_wechat').value || null,
+    allergies: document.getElementById('e_allergies').value || null,
+    medications: document.getElementById('e_medications').value || null,
+  };
+  const { error } = await db.from('user_profiles').update(row).eq('id', id);
+  if (error) { toast('更新失败: '+error.message,'error'); return; }
+  toast('患者信息已更新','success');
+  closeModal();
+  await loadPatients();
+  refreshAll();
+  if (currentPatient && currentPatient.id === id) {
+    currentPatient = { ...currentPatient, ...row };
+    const p = currentPatient;
+    document.getElementById('detailHeader').innerHTML = `
+      <div class="avatar">${p.name[0]}</div>
+      <div class="info">
+        <h2>${p.name} ${riskTag(p.risk_level)}</h2>
+        <p>${p.gender||''} · ${p.age?p.age+'岁':''} · ${p.diagnosis||''} ${p.cancer_stage||''} · ${planTag(p.plan_status)}</p>
+      </div>
+      <button class="btn btn-primary btn-sm" onclick="openEditPatient('${p.id}')">编辑</button>
+    `;
+  }
+}
+
+// ====== Tab Switch ======
+function switchTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.classList.remove('active');
+    if (btn.textContent.includes(tab==='dashboard'?'概览':tab==='patients'?'患者':tab==='plans'?'方案':tab==='alerts'?'预警':tab==='tracking'?'打卡':'')) {
+      btn.classList.add('active');
+    }
+  });
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  const el = document.getElementById('page-' + tab);
+  if (el) el.classList.add('active');
+}
+
+// ====== Badges ======
+async function updateBadges() {
+  const { data: plans } = await db.from('nutrition_plans').select('id').eq('status', '待审核');
+  const { data: alerts } = await db.from('daily_tracking').select('id').neq('alert_flag', '正常');
+
+  const planBadge = document.getElementById('planBadge');
+  const alertBadge = document.getElementById('alertBadge');
+
+  if (planBadge) {
+    if (plans && plans.length > 0) {
+      planBadge.textContent = plans.length;
+      planBadge.style.display = 'inline';
+    } else {
+      planBadge.style.display = 'none';
+    }
+  }
+  if (alertBadge) {
+    if (alerts && alerts.length > 0) {
+      alertBadge.textContent = alerts.length;
+      alertBadge.style.display = 'inline';
+    } else {
+      alertBadge.style.display = 'none';
+    }
+  }
+}
+
+// ====== Modal Utils ======
+function openModal(title, body, foot) {
+  document.getElementById('modalTitle').textContent = title;
+  document.getElementById('modalBody').innerHTML = body;
+  document.getElementById('modalFoot').innerHTML = foot;
+  document.getElementById('modalOverlay').classList.remove('hide');
+}
+function closeModal() {
+  document.getElementById('modalOverlay').classList.add('hide');
+}
+
+// ====== Toast ======
+function toast(msg, type='info') {
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 3000);
+}
+
+// ====== Utils ======
+function formatDate(dt) {
+  if (!dt) return '-';
+  const d = new Date(dt);
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+// ====== Boot ======
+init();
+</script>
+</body>
+</html>
